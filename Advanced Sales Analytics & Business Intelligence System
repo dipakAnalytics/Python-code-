@@ -1,0 +1,335 @@
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import mean_absolute_error, r2_score
+
+from datetime import datetime
+import logging
+
+# ==========================================
+# 1. LOGGING CONFIGURATION
+# ==========================================
+
+logging.basicConfig(
+    filename="sales_analytics.log",
+    level=logging.INFO,
+    format="%(asctime)s - %(levelname)s - %(message)s"
+)
+
+# ==========================================
+# 2. DATA GENERATION
+# ==========================================
+
+class SalesAnalytics:
+
+    def __init__(self, records=50000):
+        self.records = records
+        self.df = None
+        self.model = None
+
+    def generate_data(self):
+
+        np.random.seed(42)
+
+        data = {
+            "Order_ID": range(10001, 10001 + self.records),
+            "Customer_ID": np.random.randint(1000, 5000, self.records),
+            "Product": np.random.choice(
+                ["Laptop", "Mobile", "Tablet", "Monitor", "Keyboard"],
+                self.records
+            ),
+            "Region": np.random.choice(
+                ["North", "South", "East", "West"],
+                self.records
+            ),
+            "Quantity": np.random.randint(1, 20, self.records),
+            "Price": np.random.randint(500, 50000, self.records),
+            "Order_Date": pd.date_range(
+                start="2025-01-01",
+                periods=self.records,
+                freq="h"
+            )
+        }
+
+        self.df = pd.DataFrame(data)
+
+        self.df["Revenue"] = (
+            self.df["Quantity"] * self.df["Price"]
+        )
+
+        self.df["Profit"] = (
+            self.df["Revenue"] * np.random.uniform(
+                0.05, 0.30, self.records
+            )
+        )
+
+        logging.info("Sales dataset generated successfully.")
+
+        return self.df
+
+    # ======================================
+    # 3. DATA CLEANING
+    # ======================================
+
+    def clean_data(self):
+
+        if self.df is None:
+            raise ValueError("Generate data before cleaning.")
+
+        self.df.drop_duplicates(inplace=True)
+
+        self.df.dropna(inplace=True)
+
+        self.df["Order_Date"] = pd.to_datetime(
+            self.df["Order_Date"]
+        )
+
+        self.df["Month"] = (
+            self.df["Order_Date"].dt.month_name()
+        )
+
+        self.df["Year"] = (
+            self.df["Order_Date"].dt.year
+        )
+
+        logging.info("Data cleaning completed.")
+
+        return self.df
+
+    # ======================================
+    # 4. BUSINESS PERFORMANCE
+    # ======================================
+
+    def business_analysis(self):
+
+        revenue = self.df["Revenue"].sum()
+        profit = self.df["Profit"].sum()
+        orders = self.df["Order_ID"].nunique()
+        customers = self.df["Customer_ID"].nunique()
+
+        print("\n========== BUSINESS REPORT ==========")
+
+        print(f"Total Revenue: ₹{revenue:,.2f}")
+        print(f"Total Profit: ₹{profit:,.2f}")
+        print(f"Total Orders: {orders:,}")
+        print(f"Unique Customers: {customers:,}")
+
+        print(
+            f"Profit Margin: {(profit / revenue) * 100:.2f}%"
+        )
+
+        print(
+            f"Average Order Value: ₹{revenue / orders:,.2f}"
+        )
+
+        print("=====================================")
+
+    # ======================================
+    # 5. REGIONAL ANALYSIS
+    # ======================================
+
+    def regional_analysis(self):
+
+        result = self.df.groupby("Region").agg(
+            Total_Revenue=("Revenue", "sum"),
+            Total_Profit=("Profit", "sum"),
+            Total_Orders=("Order_ID", "count")
+        )
+
+        result = result.sort_values(
+            by="Total_Revenue",
+            ascending=False
+        )
+
+        print("\nREGIONAL PERFORMANCE")
+        print(result)
+
+        return result
+
+    # ======================================
+    # 6. PRODUCT ANALYSIS
+    # ======================================
+
+    def product_analysis(self):
+
+        result = self.df.groupby("Product").agg(
+            Revenue=("Revenue", "sum"),
+            Profit=("Profit", "sum"),
+            Quantity_Sold=("Quantity", "sum")
+        )
+
+        print("\nPRODUCT PERFORMANCE")
+        print(result)
+
+        return result
+
+    # ======================================
+    # 7. CUSTOMER SEGMENTATION
+    # ======================================
+
+    def customer_segmentation(self):
+
+        customer_data = self.df.groupby(
+            "Customer_ID"
+        ).agg(
+            Total_Spending=("Revenue", "sum"),
+            Total_Orders=("Order_ID", "count"),
+            Average_Profit=("Profit", "mean")
+        )
+
+        customer_data["Customer_Segment"] = pd.cut(
+            customer_data["Total_Spending"],
+            bins=[
+                -np.inf,
+                100000,
+                500000,
+                np.inf
+            ],
+            labels=[
+                "Low Value",
+                "Medium Value",
+                "High Value"
+            ]
+        )
+
+        print("\nCUSTOMER SEGMENTATION")
+        print(customer_data.head(10))
+
+        return customer_data
+
+    # ======================================
+    # 8. MACHINE LEARNING
+    # ======================================
+
+    def train_model(self):
+
+        features = [
+            "Quantity",
+            "Price",
+            "Customer_ID"
+        ]
+
+        X = self.df[features]
+        y = self.df["Revenue"]
+
+        X_train, X_test, y_train, y_test = (
+            train_test_split(
+                X,
+                y,
+                test_size=0.20,
+                random_state=42
+            )
+        )
+
+        self.model = RandomForestRegressor(
+            n_estimators=100,
+            max_depth=12,
+            random_state=42,
+            n_jobs=-1
+        )
+
+        self.model.fit(X_train, y_train)
+
+        predictions = self.model.predict(X_test)
+
+        print("\nMACHINE LEARNING RESULTS")
+
+        print(
+            "MAE:",
+            round(mean_absolute_error(y_test, predictions), 2)
+        )
+
+        print(
+            "R2 Score:",
+            round(r2_score(y_test, predictions), 4)
+        )
+
+        return self.model
+
+    # ======================================
+    # 9. DATA VISUALIZATION
+    # ======================================
+
+    def visualize_data(self):
+
+        monthly_sales = self.df.groupby(
+            self.df["Order_Date"].dt.to_period("M")
+        )["Revenue"].sum()
+
+        plt.figure(figsize=(12, 6))
+
+        monthly_sales.plot(
+            kind="line",
+            marker="o",
+            linewidth=2
+        )
+
+        plt.title("Monthly Sales Performance")
+        plt.xlabel("Month")
+        plt.ylabel("Revenue")
+        plt.grid(True)
+
+        plt.tight_layout()
+        plt.savefig("monthly_sales.png")
+        plt.show()
+
+        plt.figure(figsize=(10, 6))
+
+        sns.barplot(
+            data=self.df,
+            x="Region",
+            y="Revenue",
+            estimator=sum
+        )
+
+        plt.title("Regional Revenue Analysis")
+        plt.tight_layout()
+        plt.savefig("regional_sales.png")
+        plt.show()
+
+    # ======================================
+    # 10. EXPORT REPORT
+    # ======================================
+
+    def export_report(self):
+
+        self.df.to_csv(
+            "professional_sales_report.csv",
+            index=False
+        )
+
+        print("\nReport exported successfully!")
+
+
+# ==========================================
+# 11. MAIN EXECUTION
+# ==========================================
+
+if __name__ == "__main__":
+
+    analytics = SalesAnalytics(records=50000)
+
+    analytics.generate_data()
+
+    analytics.clean_data()
+
+    analytics.business_analysis()
+
+    analytics.regional_analysis()
+
+    analytics.product_analysis()
+
+    analytics.customer_segmentation()
+
+    analytics.train_model()
+
+    analytics.visualize_data()
+
+    analytics.export_report()
+
+    print("\nPROJECT EXECUTED SUCCESSFULLY!")
